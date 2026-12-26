@@ -19,17 +19,18 @@ WSGI_APPLICATION = "queerly_beloved.wsgi.application"
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.staticfiles",
-    "rest_framework", "planning",
+    "rest_framework", "planning", "accounts",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
-if TESTING:
+if TESTING and os.getenv("QB_TEST_DB") != "postgres":
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:",
     }}
@@ -53,7 +54,7 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
+        "accounts.permissions.ReadyAccount",
     ],
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -65,7 +66,9 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_ROOT = Path(os.getenv("QB_UPLOAD_ROOT", BASE_DIR / "uploads"))
 # Private uploads will be served only through authorized endpoints.
 SESSION_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SECURE = not (DEBUG or TESTING)
-CSRF_COOKIE_SECURE = not (DEBUG or TESTING)
+SESSION_COOKIE_SECURE = os.getenv("QB_SECURE_COOKIES", "0" if DEBUG or TESTING else "1") == "1"
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+CSRF_TRUSTED_ORIGINS = [x for x in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if x]
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if os.getenv("QB_TRUST_PROXY") == "1" else None
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"

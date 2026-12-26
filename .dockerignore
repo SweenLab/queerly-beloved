@@ -1,0 +1,12 @@
+**/.venv
+**/__pycache__
+**/node_modules
+**/dist
+**/*.sqlite3
+.git
+.env
+.env.*
+data
+uploads
+backups
+.DS_Store

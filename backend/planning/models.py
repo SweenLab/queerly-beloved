@@ -23,6 +23,7 @@ class Wedding(Record):
     wedding_types = models.JSONField(default=list, blank=True)
     # Module preferences hide sections without deleting data.
     module_preferences = models.JSONField(default=dict, blank=True)
+    planning_preferences = models.JSONField(default=dict, blank=True)
 
 
 class WeddingRecord(Record):
@@ -173,3 +174,43 @@ class TaskAssignee(models.Model):
         super().clean()
         if self.task_id and self.person_id and self.task.wedding_id != self.person.wedding_id:
             raise ValidationError({"person": "Person belongs to a different wedding."})
+
+class PlanningItem(WeddingRecord):
+    module = models.CharField(max_length=40, db_index=True)
+    name = models.CharField(max_length=200)
+    category = models.CharField(max_length=100, blank=True)
+    status = models.CharField(max_length=100, blank=True)
+    deadline = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    details = models.JSONField(default=dict, blank=True)
+    visibility = models.CharField(max_length=10, default="all")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    allowed_users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="shared_planning_items")
+    people = models.ManyToManyField(Person, blank=True)
+    events = models.ManyToManyField(Event, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["wedding", "module"])]
+
+
+def attachment_path(instance, filename):
+    return f"{instance.record.wedding_id}/{uuid.uuid4().hex}"
+
+
+class Attachment(Record):
+    record = models.ForeignKey(PlanningItem, on_delete=models.CASCADE, related_name="attachments")
+    file = models.FileField(upload_to=attachment_path)
+    original_name = models.CharField(max_length=255)
+    size = models.PositiveBigIntegerField()
+
+
+class GuestResponse(WeddingRecord):
+    person = models.ForeignKey(Person, on_delete=models.PROTECT)
+    event = models.ForeignKey(Event, on_delete=models.PROTECT)
+    status = models.CharField(max_length=12, default="pending")
+    meal = models.CharField(max_length=200, blank=True)
+    dietary = models.CharField(max_length=500, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["person","event"],name="unique_guest_event_response")]

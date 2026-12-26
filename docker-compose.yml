@@ -1,0 +1,59 @@
+services:
+  init:
+    image: alpine:3.22
+    restart: "no"
+    volumes:
+      - secrets:/secrets
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        test -s /secrets/db-password || (head -c 48 /dev/urandom | base64 | tr -d '\n' > /secrets/db-password)
+        test -s /secrets/django-secret || (head -c 64 /dev/urandom | base64 | tr -d '\n' > /secrets/django-secret)
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: queerly_beloved
+      POSTGRES_USER: queerly_beloved
+      POSTGRES_PASSWORD_FILE: /run/qb-secrets/db-password
+    volumes:
+      - database:/var/lib/postgresql/data
+      - secrets:/run/qb-secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U queerly_beloved -d queerly_beloved"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    image: ghcr.io/sweenlab/queerly-beloved:latest
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: queerly_beloved
+      POSTGRES_USER: queerly_beloved
+      DJANGO_ALLOWED_HOSTS: "*"
+      QB_SECURE_COOKIES: "0"
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads:/app/uploads
+      - secrets:/run/qb-secrets:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health/', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+volumes:
+  database:
+  uploads:
+  secrets:
