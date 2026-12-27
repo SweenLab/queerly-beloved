@@ -10,10 +10,9 @@ Copy `docker-compose.yml` to your Docker host and run:
 
 ```bash
 docker compose up -d
-docker compose exec app /app/entrypoint.sh python manage.py bootstrap_admin sween
 ```
 
-Open your server's port 8080 and sign in. The Compose stack creates persistent database, upload and secret volumes and does not require an email service or an external account. See [deployment documentation](docs/deployment.md) for security and current limitations.
+Open your server's port 8080. On the first visit, create the administrator account in the web UI using the one-time setup code printed in the app container logs (view with Docker's log viewer or `docker compose logs app`). Choose a password of at least six characters; common, numeric-only and username-like passwords are still rejected. After setup, sign in normally. The Compose stack creates persistent database, upload and secret volumes and does not require an .env file, email service or external account. See [deployment documentation](docs/deployment.md) for security and current limitations.
 
 ## Features
 

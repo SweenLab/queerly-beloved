@@ -10,8 +10,8 @@ import {Records,Tasks,Events,Guests,Invitations} from './Modules'
 import Seating from './Seating'
 import Settings,{Reports} from './Settings'
 export default function App(){
- const [user,setUser]=useState<any>(undefined),[weddings,setWeddings]=useState<any[]>([]),[wedding,setWedding]=useState<any>(null),[loaded,setLoaded]=useState(false),[creating,setCreating]=useState(false),[page,setPage]=useState('dashboard'),[filter,setFilter]=useState('all'),[people,setPeople]=useState<any[]>([]),[events,setEvents]=useState<any[]>([]),[error,setError]=useState<any>(null),[mobile,setMobile]=useState(false),[collapsed,setCollapsed]=useState<string[]>([])
- useEffect(()=>{api('auth/me/').then(setUser).catch(e=>{if(e.status!==401)setError(e);setUser(null)})},[])
+ const [user,setUser]=useState<any>(undefined),[setupRequired,setSetupRequired]=useState(false),[weddings,setWeddings]=useState<any[]>([]),[wedding,setWedding]=useState<any>(null),[loaded,setLoaded]=useState(false),[creating,setCreating]=useState(false),[page,setPage]=useState('dashboard'),[filter,setFilter]=useState('all'),[people,setPeople]=useState<any[]>([]),[events,setEvents]=useState<any[]>([]),[error,setError]=useState<any>(null),[mobile,setMobile]=useState(false),[collapsed,setCollapsed]=useState<string[]>([])
+ useEffect(()=>{api('auth/me/').then(setUser).catch(async e=>{if(e.status!==401)setError(e);try{const state=await api('auth/setup/');setSetupRequired(state.setup_required)}catch(err){setError(err)}setUser(null)})},[])
  const list=async()=>{try{const ws=await api('weddings/');setWeddings(ws);setWedding(old=>ws.find(x=>x.id===old?.id)||ws[0]||null);setLoaded(true)}catch(e){setError(e)}}
  useEffect(()=>{if(user&&!user.must_change_password)list()},[user?.id,user?.must_change_password])
  function refresh(){if(wedding){const p='weddings/'+wedding.id+'/';api(p+'people/').then(setPeople).catch(setError);api(p+'events/').then(setEvents).catch(setError)}}
@@ -21,7 +21,7 @@ export default function App(){
  function created(w:any){setWeddings(x=>[...x,w]);setWedding(w);setCreating(false);setPage('dashboard');setLoaded(true)}
  const access=(id:string,edit=false)=>wedding&&(wedding.role==='owner'||(edit?wedding.module_permissions[id]==='edit':['view','edit'].includes(wedding.module_permissions[id])))
  if(user===undefined)return <div className="auth"><Brand/></div>
- if(!user)return <><ErrorBox error={error}/><Auth mode="login" onSuccess={setUser}/></>
+ if(!user)return <><ErrorBox error={error}/><Auth mode={setupRequired?"setup":"login"} onSuccess={(u:any)=>{setSetupRequired(false);setUser(u)}}/></>
  if(user.must_change_password)return <Auth mode="change" onSuccess={setUser} onLogout={logout}/>
  if(!loaded)return <div className="auth"><ErrorBox error={error}/><p>Loading your weddings…</p></div>
  if(creating||!wedding)return <Onboarding onCreated={created} onCancel={wedding?()=>setCreating(false):logout}/>

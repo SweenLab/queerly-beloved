@@ -1,16 +1,20 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
+from django.db import close_old_connections, connections
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory, force_authenticate
 from rest_framework.views import APIView
 
-from .models import AccountState
-from .services import provision_user, temporary_password
+from .models import AccountState, InstanceSetup
+from .services import provision_user, temporary_password, setup_code, create_first_admin, SetupClosed
 
 
 class ProtectedTestView(APIView):
@@ -125,3 +129,91 @@ class AuthTests(TestCase):
         user = get_user_model().objects.get(username="owner")
         self.assertTrue(user.is_superuser)
         self.assertFalse(user.account_state.must_change_password)
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class WebSetupTests(TestCase):
+    def setUp(self):
+        self.data = {
+            "username": "owner", "password": "Z9!q7X",
+            "confirm_password": "Z9!q7X", "setup_code": setup_code(),
+        }
+
+    def post(self, client=None, **overrides):
+        client = client or self.client
+        return client.post("/api/auth/setup/", json.dumps({**self.data, **overrides}),
+                           content_type="application/json")
+
+    def test_setup_status_and_one_time_admin_creation(self):
+        response = self.client.get("/api/auth/setup/")
+        self.assertEqual(response.json(), {"setup_required": True})
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertNotIn(setup_code(), response.content.decode())
+        reply = self.post()
+        self.assertEqual(reply.status_code, 201)
+        self.assertTrue(reply.json()["is_admin"])
+        self.assertFalse(reply.json()["must_change_password"])
+        user = get_user_model().objects.get(username="owner")
+        self.assertTrue(user.check_password(self.data["password"]))
+        self.assertTrue(user.is_staff)
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
+        self.assertEqual(self.client.get("/api/auth/setup/").json(), {"setup_required": False})
+        self.assertEqual(self.post(Client(), username="other").status_code, 409)
+        user.delete()
+        self.assertEqual(self.post(Client(), username="other").status_code, 409)
+
+    def test_requires_valid_code_and_confirm_and_minimum_length(self):
+        self.assertEqual(self.post(setup_code="bad").status_code, 403)
+        self.assertEqual(self.post(confirm_password="different").status_code, 400)
+        self.assertEqual(self.post(password="Q9!xZ", confirm_password="Q9!xZ").status_code, 400)
+        self.assertEqual(self.post(password="123456", confirm_password="123456").status_code, 400)
+        self.assertFalse(get_user_model().objects.exists())
+        self.assertFalse(InstanceSetup.objects.get(pk=1).completed)
+
+    def test_setup_requires_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        self.assertEqual(self.post(client).status_code, 403)
+        token = client.get("/api/auth/csrf/").json()["csrf_token"]
+        reply = client.post("/api/auth/setup/", json.dumps(self.data),
+                            content_type="application/json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(reply.status_code, 201)
+
+    def test_existing_user_disables_setup(self):
+        provision_user("existing")
+        self.assertEqual(self.client.get("/api/auth/setup/").json(), {"setup_required": False})
+        self.assertEqual(self.post().status_code, 409)
+
+
+    def test_code_is_only_printed_while_setup_is_required(self):
+        out = StringIO()
+        call_command("show_setup_code", stdout=out)
+        self.assertIn(setup_code(), out.getvalue())
+        self.assertEqual(self.post().status_code, 201)
+        out = StringIO()
+        call_command("show_setup_code", stdout=out)
+        self.assertEqual(out.getvalue(), "")
+
+
+@skipUnlessDBFeature("has_select_for_update")
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class ConcurrentSetupTests(TransactionTestCase):
+    def test_only_one_concurrent_claim_succeeds(self):
+        InstanceSetup.objects.update_or_create(pk=1, defaults={"completed": False})
+        barrier = Barrier(2)
+
+        def claim(username):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                create_first_admin(username, "Z9!q7X")
+                return "created"
+            except SetupClosed:
+                return "closed"
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(claim, ["owner1", "owner2"]))
+        self.assertCountEqual(results, ["created", "closed"])
+        self.assertEqual(get_user_model().objects.filter(is_superuser=True).count(), 1)
+        self.assertTrue(InstanceSetup.objects.get(pk=1).completed)

@@ -9,12 +9,13 @@ from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from .models import AccountState
 from .services import (
     account_ready, clear_username_attempts, normalize_username,
     provision_user, reserve_login_attempt, reset_user_password,
+    create_first_admin, setup_required, valid_setup_code, SetupClosed,
 )
 
 
@@ -49,6 +50,34 @@ def admin_allowed(request):
 @require_GET
 def csrf(request):
     return JsonResponse({"csrf_token": get_token(request)})
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+def initial_setup(request):
+    if request.method == "GET":
+        return JsonResponse({"setup_required": setup_required()})
+    if not setup_required():
+        return error("Initial setup is already complete. Refresh to sign in.", 409)
+    body = payload(request)
+    if body is None:
+        return error("Invalid JSON request.")
+    if not valid_setup_code(body.get("setup_code")):
+        return error("Invalid setup code. Check your application container logs.", 403)
+    password = body.get("password")
+    if not isinstance(password, str) or password != body.get("confirm_password"):
+        return error("Passwords do not match.")
+    try:
+        user = create_first_admin(body.get("username"), password)
+    except SetupClosed as exc:
+        return error(str(exc), 409)
+    except ValueError as exc:
+        return error(str(exc))
+    except ValidationError as exc:
+        return JsonResponse({"error": "Password validation failed.", "details": exc.messages}, status=400)
+    login(request, user)
+    return JsonResponse(identity(user), status=201)
 
 
 @never_cache

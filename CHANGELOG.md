@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0 — 2026-12-27
+
+- Create the first administrator through a first-run web UI using an automatically generated one-time setup code from the app container logs. No terminal account creation or .env file is required.
+- Persistently lock initial setup after successful creation, including on upgrades with existing users, and serialize competing claims.
+- Automatically sign in the new administrator and continue into wedding onboarding.
+- Set the minimum user-selected password length to six characters while retaining other password validators and eight-character generated temporary passwords.
+
 ## v1.0.0 — 2026-12-26
 
 - Initial self-hosted application with approved Queerly Beloved identity, responsive navigation, wedding onboarding and multi-workspace support.

@@ -3,6 +3,7 @@ from . import views
 
 urlpatterns = [
     path("csrf/", views.csrf),
+    path("setup/", views.initial_setup),
     path("login/", views.sign_in),
     path("logout/", views.sign_out),
     path("me/", views.me),
