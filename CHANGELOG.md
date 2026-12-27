@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.1 — 2026-12-27
+
+- Give every Compose service a stable, explicit container name: queerly-beloved-init, queerly-beloved-db and queerly-beloved.
+- Use the renamed justsween GitHub and GHCR namespace for the Compose image and container release pipeline.
+- No changes to persistent volume definitions, service ports, authentication or wedding data.
+
 ## v1.1.0 — 2026-12-27
 
 - Create the first administrator through a first-run web UI using an automatically generated one-time setup code from the app container logs. No terminal account creation or .env file is required.
