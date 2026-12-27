@@ -93,6 +93,17 @@ class AuthTests(TestCase):
         self.assertFalse(user.check_password(temp))
         self.assertTrue(user.check_password(reply.json()["temporary_password"]))
 
+    def test_temporary_password_can_be_changed_to_non_common_numeric_password(self):
+        user, temp = provision_user("numberuser")
+        self.client.force_login(user)
+        reply = self.post(self.client, "change-password/", {
+            "current_password": temp, "new_password": "749206",
+        })
+        self.assertEqual(reply.status_code, 200, reply.content)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("749206"))
+        self.assertFalse(user.account_state.must_change_password)
+
     def test_duplicate_casefolded_username(self):
         provision_user("Example")
         self.client.force_login(self.admin)
@@ -169,6 +180,11 @@ class WebSetupTests(TestCase):
         self.assertEqual(self.post(password="123456", confirm_password="123456").status_code, 400)
         self.assertFalse(get_user_model().objects.exists())
         self.assertFalse(InstanceSetup.objects.get(pk=1).completed)
+
+    def test_setup_accepts_a_non_common_six_digit_password(self):
+        reply = self.post(password="749206", confirm_password="749206")
+        self.assertEqual(reply.status_code, 201, reply.content)
+        self.assertTrue(get_user_model().objects.get(username="owner").check_password("749206"))
 
     def test_setup_requires_csrf(self):
         client = Client(enforce_csrf_checks=True)

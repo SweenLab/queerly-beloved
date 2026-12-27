@@ -8,7 +8,7 @@ On login, an account with a temporary password can access only account/session a
 
 The first visit to a fresh instance opens the web administrator setup form. Obtain the instance-specific one-time code from the app container logs, then choose and confirm the username/password in the web UI. The code is derived from the persistent Django secret and is not exposed by the API; the setup POST uses CSRF protection and the database serializes the one-time claim. Once setup succeeds, it is permanently closed, even if all users are later removed outside the app. Existing installations with users are marked complete during migration. The trusted terminal command `python manage.py bootstrap_admin <username>` remains an optional alternative, not a required deploy step.
 
-All user-selected passwords must be at least six characters and still pass the similarity, common-password and numeric-only validators. Generated temporary passwords remain eight characters. Longer, unique passwords are strongly recommended.
+All user-selected passwords must be at least six characters and still pass the similarity and common-password validators; numeric-only passwords are allowed. Generated temporary passwords remain eight characters. Longer, unique passwords are strongly recommended.
 
 ## Limits and remaining work
 

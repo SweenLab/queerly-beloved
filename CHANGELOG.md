@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.3 — 2026-12-27
+
+- Allow numeric-only user-selected passwords with the existing six-character minimum. Common-password and username-similarity checks remain enabled; generated temporary passwords remain eight characters.
+
 ## v1.1.2 — 2026-12-27
 
 - Use the requested explicit container names: init, postgres and queerlybeloved. Service names, image namespace, volumes and configuration are unchanged.
