@@ -1,6 +1,6 @@
 # Self-hosting Queerly Beloved
 
-The shipped Compose stack uses PostgreSQL, persistent upload storage and an automatically initialized local database password and Django secret. No .env file or external email service is required. The containers have fixed names: queerly-beloved-init, queerly-beloved-db and queerly-beloved. For multiple separate instances on one Docker engine, choose unique container names and host ports.
+The shipped Compose stack uses PostgreSQL, persistent upload storage and an automatically initialized local database password and Django secret. No .env file or external email service is required. The containers have fixed names: init, postgres and queerlybeloved. For multiple separate instances on one Docker engine, choose unique container names and host ports.
 
 Run `docker compose up -d` with docker-compose.yml. Open port 8080 on the server when the app is healthy. On a fresh installation, the web UI displays the initial administrator form. Copy the one-time setup code from the app container logs:
 

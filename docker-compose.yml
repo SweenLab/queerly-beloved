@@ -1,6 +1,6 @@
 services:
   init:
-    container_name: queerly-beloved-init
+    container_name: init
     image: alpine:3.22
     restart: "no"
     volumes:
@@ -13,7 +13,7 @@ services:
         test -s /secrets/db-password || (head -c 48 /dev/urandom | base64 | tr -d '\n' > /secrets/db-password)
         test -s /secrets/django-secret || (head -c 64 /dev/urandom | base64 | tr -d '\n' > /secrets/django-secret)
   db:
-    container_name: queerly-beloved-db
+    container_name: postgres
     image: postgres:16-alpine
     restart: unless-stopped
     depends_on:
@@ -32,7 +32,7 @@ services:
       timeout: 5s
       retries: 20
   app:
-    container_name: queerly-beloved
+    container_name: queerlybeloved
     image: ghcr.io/justsween/queerly-beloved:latest
     restart: unless-stopped
     depends_on:

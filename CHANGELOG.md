@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.2 — 2026-12-27
+
+- Use the requested explicit container names: init, postgres and queerlybeloved. Service names, image namespace, volumes and configuration are unchanged.
+
 ## v1.1.1 — 2026-12-27
 
 - Give every Compose service a stable, explicit container name: queerly-beloved-init, queerly-beloved-db and queerly-beloved.
