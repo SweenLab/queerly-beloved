@@ -30,7 +30,7 @@ services:
       timeout: 5s
       retries: 20
   app:
-    image: ghcr.io/sweenlab/queerly-beloved:latest
+    image: ghcr.io/justsween/queerly-beloved:latest
     restart: unless-stopped
     depends_on:
       init:

@@ -44,7 +44,7 @@ jobs:
           python manage.py test
           python manage.py makemigrations --check --dry-run
       - name: Build application image
-        run: docker build -t ghcr.io/sweenlab/queerly-beloved:latest .
+        run: docker build -t ghcr.io/justsween/queerly-beloved:latest .
       - name: Test complete Compose deployment
         run: |
           docker compose pull db init
@@ -62,7 +62,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          IMAGE=ghcr.io/sweenlab/queerly-beloved
+          IMAGE=ghcr.io/justsween/queerly-beloved
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker tag "$IMAGE:latest" "$IMAGE:$RELEASE_TAG"
           docker push "$IMAGE:$RELEASE_TAG"

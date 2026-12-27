@@ -6,7 +6,7 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM python:3.12-slim-bookworm
-LABEL org.opencontainers.image.source="https://github.com/SweenLab/queerly-beloved"
+LABEL org.opencontainers.image.source="https://github.com/justsween/queerly-beloved"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app/backend
 RUN apt-get update && apt-get install -y --no-install-recommends gosu && rm -rf /var/lib/apt/lists/* \
